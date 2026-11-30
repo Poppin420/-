@@ -44,6 +44,20 @@ describe("service history import", () => {
     expect(undated.items).toEqual(["Φρένα εμπρός"]);
   });
 
+  it("is idempotent: re-importing the same records adds nothing", async () => {
+    const { app, cookie, vid } = await setup();
+    const rows = [
+      { plate: "ΑΒΓ-1234", serviced_on: "2020-05-10", odometer: "120000", work_type: "Σέρβις", items: "Αλλαγή λαδιών", notes: "ok" },
+      { plate: "ΑΒΓ-1234", serviced_on: "", work_type: "Φρένα", items: ["Φρένα εμπρός"] },
+    ];
+    await call(app, "POST", "/api/import/service", { cookie, body: { rows } });
+    const second = await call(app, "POST", "/api/import/service", { cookie, body: { rows } });
+    expect(second.json.summary.created).toBe(0);
+    expect(second.json.summary.skippedDuplicate).toBe(2);
+    const records = (await call(app, "GET", `/api/vehicles/${vid}/services`, { cookie })).json.records;
+    expect(records).toHaveLength(2); // not 4
+  });
+
   it("does not import into another user's vehicle (plate not on their account)", async () => {
     const { app } = await setup();
     const other = await signedIn(app);

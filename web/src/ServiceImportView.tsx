@@ -141,6 +141,7 @@ export function ServiceImportView() {
           <h3>Έτοιμο ✅</h3>
           <ul>
             <li>Μπήκαν στο ιστορικό: {summary.created}</li>
+            <li>Παραλείφθηκαν (υπήρχαν ήδη): {summary.skippedDuplicate}</li>
             <li>Παραλείφθηκαν (δεν βρέθηκε αμάξι με αυτή την πινακίδα): {summary.skippedNoVehicle}</li>
           </ul>
           <a className="button" href="#/history">

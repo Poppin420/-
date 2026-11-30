@@ -17,6 +17,7 @@ export interface ServiceHistoryRow {
 
 export interface ServiceHistorySummary {
   created: number;
+  skippedDuplicate: number;
   skippedNoVehicle: number;
 }
 
@@ -54,18 +55,48 @@ export async function importServiceHistory(db: Db, userId: string, rows: Service
       if (key && !byPlate.has(key)) byPlate.set(key, v.id);
     }
 
-    const summary: ServiceHistorySummary = { created: 0, skippedNoVehicle: 0 };
+    // Signatures of records already on file, so re-importing the same file adds
+    // nothing. A record is "the same" when vehicle, date, km, work and notes match.
+    const sig = (vehicleId: string, servicedOn: string | null, odo: number | null, work: string | null, items: string, notes: string | null) =>
+      [vehicleId, servicedOn ?? "", odo ?? "", work ?? "", items, notes ?? ""].join("\u0001");
+    const seen = new Set<string>();
+    const existing = await tx.query<{ vehicle_id: string; serviced_on: string | null; odometer: number | null; work_type: string | null; items: unknown; notes: string | null }>(
+      "select vehicle_id, serviced_on, odometer, work_type, items, notes from service_records where user_id = $1",
+      [userId],
+    );
+    const toIso = (v: unknown): string | null => {
+      if (v == null) return null;
+      if (v instanceof Date) return v.toISOString().slice(0, 10);
+      return String(v).slice(0, 10);
+    };
+    for (const r of existing) {
+      const itemsJson = JSON.stringify(Array.isArray(r.items) ? r.items.map((x) => String(x)) : itemList(r.items));
+      seen.add(sig(r.vehicle_id, toIso(r.serviced_on), r.odometer, r.work_type, itemsJson, r.notes));
+    }
+
+    const summary: ServiceHistorySummary = { created: 0, skippedDuplicate: 0, skippedNoVehicle: 0 };
     for (const row of rows) {
       const vehicleId = byPlate.get(normalizePlate(String(row.plate ?? "")));
       if (!vehicleId) {
         summary.skippedNoVehicle++;
         continue;
       }
+      const servicedOn = isoDate(row.serviced_on);
+      const odo = odometer(row.odometer);
+      const work = text(row.work_type, 200);
+      const itemsJson = JSON.stringify(itemList(row.items));
+      const notes = text(row.notes, 4000);
+      const key = sig(vehicleId, servicedOn, odo, work, itemsJson, notes);
+      if (seen.has(key)) {
+        summary.skippedDuplicate++;
+        continue;
+      }
       await tx.query(
         `insert into service_records (user_id, vehicle_id, serviced_on, odometer, work_type, items, notes)
          values ($1, $2, $3, $4, $5, $6, $7)`,
-        [userId, vehicleId, isoDate(row.serviced_on), odometer(row.odometer), text(row.work_type, 200), JSON.stringify(itemList(row.items)), text(row.notes, 4000)],
+        [userId, vehicleId, servicedOn, odo, work, itemsJson, notes],
       );
+      seen.add(key);
       summary.created++;
     }
     return summary;

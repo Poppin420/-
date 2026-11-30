@@ -131,6 +131,7 @@ function CarSearch({ onPick }: { onPick: (t: ServiceTarget) => void }) {
 
 function VehicleWork({ target, onBack, onOpen }: { target: ServiceTarget; onBack: () => void; onOpen: (t: ServiceTarget) => void }) {
   const [addingCar, setAddingCar] = useState(false);
+  const [editing, setEditing] = useState(false);
   return (
     <section className="service-entry">
       <div className="panel">
@@ -140,8 +141,16 @@ function VehicleWork({ target, onBack, onOpen }: { target: ServiceTarget; onBack
         <h2>
           <span className="plate">{target.plate}</span> {target.client_name}
         </h2>
-        <VehicleDetails target={target} />
-        {addingCar ? (
+        {editing ? (
+          <EditDetailsForm
+            target={target}
+            onCancel={() => setEditing(false)}
+            onSaved={(t) => {
+              setEditing(false);
+              onOpen(t);
+            }}
+          />
+        ) : addingCar ? (
           <VehicleForm
             clientId={target.client_id}
             onCancel={() => setAddingCar(false)}
@@ -151,13 +160,116 @@ function VehicleWork({ target, onBack, onOpen }: { target: ServiceTarget; onBack
             }}
           />
         ) : (
-          <div className="actions">
-            <button onClick={() => setAddingCar(true)}>➕ Άλλο αμάξι αυτού του πελάτη</button>
-          </div>
+          <>
+            <VehicleDetails target={target} />
+            <div className="actions">
+              <button onClick={() => setEditing(true)}>✏️ Επεξεργασία στοιχείων</button>
+              <button onClick={() => setAddingCar(true)}>➕ Άλλο αμάξι αυτού του πελάτη</button>
+            </div>
+          </>
         )}
         <ServiceHistoryPanel vehicleId={target.id} />
       </div>
     </section>
+  );
+}
+
+// --- Edit the customer + car details of the open car, in one place ------------
+
+function EditDetailsForm({ target, onCancel, onSaved }: { target: ServiceTarget; onCancel: () => void; onSaved: (t: ServiceTarget) => void }) {
+  const [name, setName] = useState(target.client_name);
+  const [phone, setPhone] = useState(target.client_phone ?? "");
+  const [vat, setVat] = useState(target.client_vat_number ?? "");
+  const [doy, setDoy] = useState(target.client_doy ?? "");
+  const [address, setAddress] = useState(target.client_address ?? "");
+  const [profession, setProfession] = useState(target.client_profession ?? "");
+  const [plate, setPlate] = useState(target.plate);
+  const [make, setMake] = useState(target.make ?? "");
+  const [model, setModel] = useState(target.model ?? "");
+  const [vtype, setVtype] = useState(target.vehicle_type ?? "");
+  const [engine, setEngine] = useState(target.engine ?? "");
+  const [year, setYear] = useState(target.year != null ? String(target.year) : "");
+  const [vin, setVin] = useState(target.vin ?? "");
+  const [engineNo, setEngineNo] = useState(target.engine_no ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async () => {
+    if (!name.trim()) {
+      setError("Γράψε όνομα πελάτη.");
+      return;
+    }
+    if (!plate.trim()) {
+      setError("Γράψε πινακίδα.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const { client } = await api.updateClient(target.client_id, {
+        name: name.trim(),
+        phone: phone.trim() || null,
+        vat_number: vat.trim() || null,
+        doy: doy.trim() || null,
+        address: address.trim() || null,
+        profession: profession.trim() || null,
+      });
+      const { vehicle } = await api.updateVehicle(target.id, {
+        plate: plate.trim(),
+        make: make.trim() || null,
+        model: model.trim() || null,
+        vehicle_type: vtype.trim() || null,
+        engine: engine.trim() || null,
+        year: year.trim() || null,
+        vin: vin.trim() || null,
+        engine_no: engineNo.trim() || null,
+      });
+      onSaved(vehicleToTarget(vehicle, clientToOwner(client)));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Σφάλμα αποθήκευσης.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const f = (label: string, value: string, set: (v: string) => void, props: Record<string, unknown> = {}) => (
+    <label>
+      {label}
+      <input value={value} onChange={(e) => set(e.target.value)} {...props} />
+    </label>
+  );
+
+  return (
+    <div className="form-grid">
+      <h3>Επεξεργασία στοιχείων</h3>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {f("Όνομα πελάτη", name, setName)}
+      {f("Τηλέφωνο", phone, setPhone, { inputMode: "tel" })}
+      {f("ΑΦΜ", vat, setVat, { inputMode: "numeric" })}
+      {f("ΔΟΥ", doy, setDoy)}
+      {f("Διεύθυνση", address, setAddress)}
+      {f("Επάγγελμα", profession, setProfession)}
+      {f("Πινακίδα", plate, setPlate, { autoCapitalize: "characters" })}
+      {f("Μάρκα", make, setMake)}
+      {f("Μοντέλο", model, setModel)}
+      {f("Τύπος", vtype, setVtype, { placeholder: "π.χ. ΙΧΕ" })}
+      {f("Κυβικά", engine, setEngine)}
+      {f("Έτος", year, setYear, { inputMode: "numeric" })}
+      {f("Αρ. πλαισίου (VIN)", vin, setVin)}
+      {f("Αρ. κινητήρα", engineNo, setEngineNo)}
+      <div className="actions">
+        <button className="primary" disabled={busy || !name.trim() || !plate.trim()} onClick={save}>
+          Αποθήκευση
+        </button>
+        <button disabled={busy} onClick={onCancel}>
+          Άκυρο
+        </button>
+      </div>
+    </div>
   );
 }
 
