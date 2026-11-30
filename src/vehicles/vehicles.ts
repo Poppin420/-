@@ -112,6 +112,10 @@ export interface ServiceTarget {
   plate: string;
   make: string | null;
   model: string | null;
+  engine: string | null;
+  vin: string | null;
+  engine_no: string | null;
+  year: number | null;
   client_id: string;
   client_name: string;
   client_nickname: string | null;
@@ -130,7 +134,7 @@ export async function searchServiceTargets(db: Db, userId: string, q: string, li
   // Compare plates ignoring separators, matching the way they are typed/spoken.
   const plate = term.toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
   return db.query<ServiceTarget>(
-    `select v.id, v.plate, v.make, v.model, v.client_id, c.name as client_name, c.nickname as client_nickname
+    `select v.id, v.plate, v.make, v.model, v.engine, v.vin, v.engine_no, v.year, v.client_id, c.name as client_name, c.nickname as client_nickname
      from vehicles v join clients c on c.id = v.client_id and c.user_id = v.user_id
      where v.user_id = $1
        and (${sqlFold("c.name")} like $2 or ${sqlFold("coalesce(c.nickname, '')")} like $2

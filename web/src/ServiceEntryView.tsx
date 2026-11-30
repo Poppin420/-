@@ -15,6 +15,10 @@ const vehicleToTarget = (v: Vehicle, owner: Pick<ServiceTarget, "client_id" | "c
   plate: v.plate,
   make: v.make,
   model: v.model,
+  engine: v.engine,
+  vin: v.vin,
+  engine_no: v.engine_no,
+  year: v.year,
   client_id: owner.client_id,
   client_name: owner.client_name,
   client_nickname: owner.client_nickname,
@@ -123,7 +127,7 @@ function VehicleWork({ target, onBack, onOpen }: { target: ServiceTarget; onBack
         <h2>
           <span className="plate">{target.plate}</span> {target.client_name}
         </h2>
-        {(target.make || target.model) && <p className="note">{[target.make, target.model].filter(Boolean).join(" ")}</p>}
+        <VehicleDetails target={target} />
         {addingCar ? (
           <VehicleForm
             clientId={target.client_id}
@@ -141,6 +145,28 @@ function VehicleWork({ target, onBack, onOpen }: { target: ServiceTarget; onBack
         <ServiceHistoryPanel vehicleId={target.id} />
       </div>
     </section>
+  );
+}
+
+/** The car's own details (make, cc, year, VIN, engine number), shown under the plate. */
+function VehicleDetails({ target }: { target: ServiceTarget }) {
+  const rows: Array<[string, string]> = [];
+  const mm = [target.make, target.model].filter(Boolean).join(" ");
+  if (mm) rows.push(["Αμάξι", mm]);
+  if (target.engine) rows.push(["Κυβικά", target.engine]);
+  if (target.year != null) rows.push(["Έτος", String(target.year)]);
+  if (target.vin) rows.push(["Αρ. πλαισίου", target.vin]);
+  if (target.engine_no) rows.push(["Αρ. κινητήρα", target.engine_no]);
+  if (rows.length === 0) return null;
+  return (
+    <dl className="vehicle-details">
+      {rows.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -251,15 +277,7 @@ function NewCustomerForm({ initialName, onCancel, onCreated }: { initialName: st
         vin: vin.trim() || undefined,
         engine_no: engineNo.trim() || undefined,
       });
-      onCreated({
-        id: vehicle.id,
-        plate: vehicle.plate,
-        make: vehicle.make,
-        model: vehicle.model,
-        client_id: client.id,
-        client_name: client.name,
-        client_nickname: client.nickname ?? null,
-      });
+      onCreated(vehicleToTarget(vehicle, { client_id: client.id, client_name: client.name, client_nickname: client.nickname ?? null }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Σφάλμα δημιουργίας.");
     } finally {
