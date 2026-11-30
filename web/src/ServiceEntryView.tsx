@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, ApiError, type ServiceTarget, type Vehicle } from "./api";
+import { api, ApiError, type Client, type ServiceTarget, type Vehicle } from "./api";
 import { ServiceHistoryPanel } from "./ServiceHistoryPanel";
 
 /** The workshop's home: find a car by plate (or owner), then log work and see its history. */
@@ -10,18 +10,31 @@ export function ServiceEntryView() {
 }
 
 /** A newly created/edited vehicle, as a ServiceTarget under the same owner. */
-const vehicleToTarget = (v: Vehicle, owner: Pick<ServiceTarget, "client_id" | "client_name" | "client_nickname">): ServiceTarget => ({
+type Owner = Pick<
+  ServiceTarget,
+  "client_id" | "client_name" | "client_nickname" | "client_vat_number" | "client_doy" | "client_address" | "client_profession" | "client_phone"
+>;
+const vehicleToTarget = (v: Vehicle, owner: Owner): ServiceTarget => ({
   id: v.id,
   plate: v.plate,
   make: v.make,
   model: v.model,
+  vehicle_type: v.vehicle_type,
   engine: v.engine,
   vin: v.vin,
   engine_no: v.engine_no,
   year: v.year,
-  client_id: owner.client_id,
-  client_name: owner.client_name,
-  client_nickname: owner.client_nickname,
+  ...owner,
+});
+const clientToOwner = (c: Client): Owner => ({
+  client_id: c.id,
+  client_name: c.name,
+  client_nickname: c.nickname ?? null,
+  client_vat_number: c.vat_number ?? null,
+  client_doy: c.doy ?? null,
+  client_address: c.address ?? null,
+  client_profession: c.profession ?? null,
+  client_phone: c.phone ?? null,
 });
 
 // --- Search a car by plate or owner, or add a new customer + car ---------------
@@ -148,11 +161,19 @@ function VehicleWork({ target, onBack, onOpen }: { target: ServiceTarget; onBack
   );
 }
 
-/** The car's own details (make, cc, year, VIN, engine number), shown under the plate. */
+/** All the customer + car details, shown at a glance under the plate. */
 function VehicleDetails({ target }: { target: ServiceTarget }) {
   const rows: Array<[string, string]> = [];
+  // Customer
+  if (target.client_phone) rows.push(["Τηλέφωνο", target.client_phone]);
+  if (target.client_vat_number) rows.push(["ΑΦΜ", target.client_vat_number]);
+  if (target.client_doy) rows.push(["ΔΟΥ", target.client_doy]);
+  if (target.client_address) rows.push(["Διεύθυνση", target.client_address]);
+  if (target.client_profession) rows.push(["Επάγγελμα", target.client_profession]);
+  // Car
   const mm = [target.make, target.model].filter(Boolean).join(" ");
   if (mm) rows.push(["Αμάξι", mm]);
+  if (target.vehicle_type) rows.push(["Τύπος", target.vehicle_type]);
   if (target.engine) rows.push(["Κυβικά", target.engine]);
   if (target.year != null) rows.push(["Έτος", String(target.year)]);
   if (target.vin) rows.push(["Αρ. πλαισίου", target.vin]);
@@ -176,6 +197,7 @@ function VehicleForm({ clientId, onCancel, onCreated }: { clientId: string; onCa
   const [plate, setPlate] = useState("");
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
+  const [vtype, setVtype] = useState("");
   const [engine, setEngine] = useState("");
   const [vin, setVin] = useState("");
   const [engineNo, setEngineNo] = useState("");
@@ -195,6 +217,7 @@ function VehicleForm({ clientId, onCancel, onCreated }: { clientId: string; onCa
         plate: plate.trim(),
         make: make.trim() || undefined,
         model: model.trim() || undefined,
+        vehicle_type: vtype.trim() || undefined,
         engine: engine.trim() || undefined,
         vin: vin.trim() || undefined,
         engine_no: engineNo.trim() || undefined,
@@ -226,6 +249,7 @@ function VehicleForm({ clientId, onCancel, onCreated }: { clientId: string; onCa
       {f("Πινακίδα", plate, setPlate, { autoFocus: true, autoCapitalize: "characters", placeholder: "π.χ. ΑΒΓ-1234" })}
       {f("Μάρκα", make, setMake, { placeholder: "Toyota" })}
       {f("Μοντέλο", model, setModel, { placeholder: "Yaris" })}
+      {f("Τύπος", vtype, setVtype, { placeholder: "π.χ. ΙΧΕ" })}
       {f("Κυβικά", engine, setEngine, { placeholder: "1400" })}
       {f("Έτος", year, setYear, { inputMode: "numeric", placeholder: "2015" })}
       {f("Αρ. πλαισίου (VIN)", vin, setVin)}
@@ -247,9 +271,14 @@ function VehicleForm({ clientId, onCancel, onCreated }: { clientId: string; onCa
 function NewCustomerForm({ initialName, onCancel, onCreated }: { initialName: string; onCancel: () => void; onCreated: (t: ServiceTarget) => void }) {
   const [name, setName] = useState(initialName);
   const [phone, setPhone] = useState("");
+  const [vat, setVat] = useState("");
+  const [doy, setDoy] = useState("");
+  const [address, setAddress] = useState("");
+  const [profession, setProfession] = useState("");
   const [plate, setPlate] = useState("");
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
+  const [vtype, setVtype] = useState("");
   const [engine, setEngine] = useState("");
   const [vin, setVin] = useState("");
   const [engineNo, setEngineNo] = useState("");
@@ -268,16 +297,24 @@ function NewCustomerForm({ initialName, onCancel, onCreated }: { initialName: st
     setBusy(true);
     setError(null);
     try {
-      const { client } = await api.createClient({ name: name.trim(), phone: phone.trim() || undefined });
+      const { client } = await api.createClient({
+        name: name.trim(),
+        phone: phone.trim() || undefined,
+        vat_number: vat.trim() || undefined,
+        doy: doy.trim() || undefined,
+        address: address.trim() || undefined,
+        profession: profession.trim() || undefined,
+      });
       const { vehicle } = await api.createVehicle(client.id, {
         plate: plate.trim(),
         make: make.trim() || undefined,
         model: model.trim() || undefined,
+        vehicle_type: vtype.trim() || undefined,
         engine: engine.trim() || undefined,
         vin: vin.trim() || undefined,
         engine_no: engineNo.trim() || undefined,
       });
-      onCreated(vehicleToTarget(vehicle, { client_id: client.id, client_name: client.name, client_nickname: client.nickname ?? null }));
+      onCreated(vehicleToTarget(vehicle, clientToOwner(client)));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Σφάλμα δημιουργίας.");
     } finally {
@@ -302,9 +339,14 @@ function NewCustomerForm({ initialName, onCancel, onCreated }: { initialName: st
       )}
       {f("Όνομα πελάτη", name, setName, { autoFocus: true })}
       {f("Τηλέφωνο", phone, setPhone, { inputMode: "tel", placeholder: "προαιρετικό" })}
+      {f("ΑΦΜ", vat, setVat, { inputMode: "numeric", placeholder: "προαιρετικό" })}
+      {f("ΔΟΥ", doy, setDoy, { placeholder: "προαιρετικό" })}
+      {f("Διεύθυνση", address, setAddress, { placeholder: "προαιρετικό" })}
+      {f("Επάγγελμα", profession, setProfession, { placeholder: "προαιρετικό" })}
       {f("Πινακίδα", plate, setPlate, { autoCapitalize: "characters", placeholder: "π.χ. ΑΒΓ-1234" })}
       {f("Μάρκα", make, setMake, { placeholder: "Toyota" })}
       {f("Μοντέλο", model, setModel, { placeholder: "Yaris" })}
+      {f("Τύπος", vtype, setVtype, { placeholder: "π.χ. ΙΧΕ" })}
       {f("Κυβικά", engine, setEngine, { placeholder: "1400" })}
       {f("Αρ. πλαισίου (VIN)", vin, setVin)}
       {f("Αρ. κινητήρα", engineNo, setEngineNo)}

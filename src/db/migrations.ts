@@ -273,6 +273,16 @@ alter table service_records add column amount numeric check (amount is null or (
 alter table vehicles add column engine_no text;
 `,
   },
+  {
+    id: "012_client_details_vehicle_type",
+    sql: `
+-- Fuller customer details (ΔΟΥ, διεύθυνση, επάγγελμα) and the vehicle category (τύπος).
+alter table clients add column doy text;
+alter table clients add column address text;
+alter table clients add column profession text;
+alter table vehicles add column vehicle_type text;
+`,
+  },
 ];
 
 export async function runMigrations(db: Db): Promise<string[]> {
