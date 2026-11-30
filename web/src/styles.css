@@ -233,3 +233,5 @@ label.check input { width: auto; min-height: 0; }
 .vehicle-details > div { display: flex; gap: 8px; align-items: baseline; }
 .vehicle-details dt { color: var(--muted); min-width: 96px; flex: none; }
 .vehicle-details dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+.vehicle-details dd.empty { color: var(--muted); }

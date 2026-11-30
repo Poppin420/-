@@ -273,30 +273,29 @@ function EditDetailsForm({ target, onCancel, onSaved }: { target: ServiceTarget;
   );
 }
 
-/** All the customer + car details, shown at a glance under the plate. */
+/** All the customer + car details, shown at a glance under the plate. Every
+ * field is always listed, with "—" where empty, so nothing looks missing. */
 function VehicleDetails({ target }: { target: ServiceTarget }) {
-  const rows: Array<[string, string]> = [];
-  // Customer
-  if (target.client_phone) rows.push(["Τηλέφωνο", target.client_phone]);
-  if (target.client_vat_number) rows.push(["ΑΦΜ", target.client_vat_number]);
-  if (target.client_doy) rows.push(["ΔΟΥ", target.client_doy]);
-  if (target.client_address) rows.push(["Διεύθυνση", target.client_address]);
-  if (target.client_profession) rows.push(["Επάγγελμα", target.client_profession]);
-  // Car
-  const mm = [target.make, target.model].filter(Boolean).join(" ");
-  if (mm) rows.push(["Αμάξι", mm]);
-  if (target.vehicle_type) rows.push(["Τύπος", target.vehicle_type]);
-  if (target.engine) rows.push(["Κυβικά", target.engine]);
-  if (target.year != null) rows.push(["Έτος", String(target.year)]);
-  if (target.vin) rows.push(["Αρ. πλαισίου", target.vin]);
-  if (target.engine_no) rows.push(["Αρ. κινητήρα", target.engine_no]);
-  if (rows.length === 0) return null;
+  const dash = "—";
+  const rows: Array<[string, string | null]> = [
+    ["Τηλέφωνο", target.client_phone],
+    ["ΑΦΜ", target.client_vat_number],
+    ["ΔΟΥ", target.client_doy],
+    ["Διεύθυνση", target.client_address],
+    ["Επάγγελμα", target.client_profession],
+    ["Αμάξι", [target.make, target.model].filter(Boolean).join(" ") || null],
+    ["Τύπος", target.vehicle_type],
+    ["Κυβικά", target.engine],
+    ["Έτος", target.year != null ? String(target.year) : null],
+    ["Αρ. πλαισίου", target.vin],
+    ["Αρ. κινητήρα", target.engine_no],
+  ];
   return (
     <dl className="vehicle-details">
       {rows.map(([k, v]) => (
         <div key={k}>
           <dt>{k}</dt>
-          <dd>{v}</dd>
+          <dd className={v ? "" : "empty"}>{v || dash}</dd>
         </div>
       ))}
     </dl>
