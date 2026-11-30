@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import { api, ApiError, type Vehicle } from "./api";
 import { ServiceHistoryPanel } from "./ServiceHistoryPanel";
 
-type Draft = { plate: string; make: string; model: string; engine: string; vin: string; engine_no: string; year: string; notes: string };
+type Draft = { plate: string; make: string; model: string; vehicle_type: string; engine: string; vin: string; engine_no: string; year: string; notes: string };
 
-const EMPTY: Draft = { plate: "", make: "", model: "", engine: "", vin: "", engine_no: "", year: "", notes: "" };
+const EMPTY: Draft = { plate: "", make: "", model: "", vehicle_type: "", engine: "", vin: "", engine_no: "", year: "", notes: "" };
 const toDraft = (v: Vehicle): Draft => ({
   plate: v.plate,
   make: v.make ?? "",
   model: v.model ?? "",
+  vehicle_type: v.vehicle_type ?? "",
   engine: v.engine ?? "",
   vin: v.vin ?? "",
   engine_no: v.engine_no ?? "",
@@ -17,7 +18,7 @@ const toDraft = (v: Vehicle): Draft => ({
 });
 
 const summary = (v: Vehicle): string =>
-  [v.make, v.model, v.year, v.engine].filter(Boolean).join(" · ");
+  [v.make, v.model, v.vehicle_type, v.year, v.engine].filter(Boolean).join(" · ");
 
 export function VehiclesPanel({ clientId }: { clientId: string }) {
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
@@ -47,6 +48,7 @@ export function VehiclesPanel({ clientId }: { clientId: string }) {
         plate: draft.plate,
         make: draft.make,
         model: draft.model,
+        vehicle_type: draft.vehicle_type,
         engine: draft.engine,
         vin: draft.vin,
         engine_no: draft.engine_no,
@@ -89,6 +91,7 @@ export function VehiclesPanel({ clientId }: { clientId: string }) {
       {field("Πινακίδα", "plate", { placeholder: "π.χ. ΑΒΓ-1234", autoCapitalize: "characters" })}
       {field("Μάρκα", "make", { placeholder: "Toyota" })}
       {field("Μοντέλο", "model", { placeholder: "Yaris" })}
+      {field("Τύπος", "vehicle_type", { placeholder: "π.χ. ΙΧΕ" })}
       {field("Κινητήρας / κυβικά", "engine", { placeholder: "1400cc" })}
       {field("Έτος", "year", { inputMode: "numeric", placeholder: "2015" })}
       {field("Αριθμός πλαισίου (VIN)", "vin")}

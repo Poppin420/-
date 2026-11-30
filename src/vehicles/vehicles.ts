@@ -8,6 +8,8 @@ export interface Vehicle {
   plate: string;
   make: string | null;
   model: string | null;
+  /** Vehicle category (τύπος), e.g. "ΙΧΕ", "ΙΧΦ", "ΜΟΤΟ". */
+  vehicle_type: string | null;
   /** Engine size / type, e.g. "1600cc" or "diesel". */
   engine: string | null;
   vin: string | null;
@@ -17,13 +19,14 @@ export interface Vehicle {
   notes: string | null;
 }
 
-const COLUMNS = "id, client_id, plate, make, model, engine, vin, engine_no, year, notes";
+const COLUMNS = "id, client_id, plate, make, model, vehicle_type, engine, vin, engine_no, year, notes";
 
 export interface VehicleInput {
   client_id: string;
   plate: string;
   make?: string | null;
   model?: string | null;
+  vehicle_type?: string | null;
   engine?: string | null;
   vin?: string | null;
   engine_no?: string | null;
@@ -65,6 +68,7 @@ function clean(data: VehicleInput): Omit<VehicleInput, "year"> & { plate: string
     plate,
     make: text(data.make, 60, "Η μάρκα"),
     model: text(data.model, 60, "Το μοντέλο"),
+    vehicle_type: text(data.vehicle_type, 40, "Ο τύπος"),
     engine: text(data.engine, 40, "Ο κινητήρας"),
     vin: text(data.vin, 40, "Το VIN"),
     engine_no: text(data.engine_no, 40, "Ο αριθμός κινητήρα"),
@@ -112,6 +116,7 @@ export interface ServiceTarget {
   plate: string;
   make: string | null;
   model: string | null;
+  vehicle_type: string | null;
   engine: string | null;
   vin: string | null;
   engine_no: string | null;
@@ -119,6 +124,11 @@ export interface ServiceTarget {
   client_id: string;
   client_name: string;
   client_nickname: string | null;
+  client_vat_number: string | null;
+  client_doy: string | null;
+  client_address: string | null;
+  client_profession: string | null;
+  client_phone: string | null;
 }
 
 /**
@@ -134,7 +144,10 @@ export async function searchServiceTargets(db: Db, userId: string, q: string, li
   // Compare plates ignoring separators, matching the way they are typed/spoken.
   const plate = term.toUpperCase().replace(/[^\p{L}\p{N}]/gu, "");
   return db.query<ServiceTarget>(
-    `select v.id, v.plate, v.make, v.model, v.engine, v.vin, v.engine_no, v.year, v.client_id, c.name as client_name, c.nickname as client_nickname
+    `select v.id, v.plate, v.make, v.model, v.vehicle_type, v.engine, v.vin, v.engine_no, v.year,
+            v.client_id, c.name as client_name, c.nickname as client_nickname,
+            c.vat_number as client_vat_number, c.doy as client_doy, c.address as client_address,
+            c.profession as client_profession, c.phone as client_phone
      from vehicles v join clients c on c.id = v.client_id and c.user_id = v.user_id
      where v.user_id = $1
        and (${sqlFold("c.name")} like $2 or ${sqlFold("coalesce(c.nickname, '')")} like $2
@@ -149,9 +162,9 @@ export async function createVehicle(db: Db, userId: string, data: VehicleInput):
   const v = clean(data);
   if (!(await clientExists(db, userId, v.client_id))) throw new VehicleError("Ο πελάτης δεν βρέθηκε.");
   const [row] = await db.query<Vehicle>(
-    `insert into vehicles (user_id, client_id, plate, make, model, engine, vin, engine_no, year, notes)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${COLUMNS}`,
-    [userId, v.client_id, v.plate, v.make, v.model, v.engine, v.vin, v.engine_no, v.year, v.notes],
+    `insert into vehicles (user_id, client_id, plate, make, model, vehicle_type, engine, vin, engine_no, year, notes)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning ${COLUMNS}`,
+    [userId, v.client_id, v.plate, v.make, v.model, v.vehicle_type, v.engine, v.vin, v.engine_no, v.year, v.notes],
   );
   return row!;
 }
@@ -165,6 +178,7 @@ export async function updateVehicle(db: Db, userId: string, id: string, data: Pa
     plate: data.plate ?? current.plate,
     make: data.make !== undefined ? data.make : current.make,
     model: data.model !== undefined ? data.model : current.model,
+    vehicle_type: data.vehicle_type !== undefined ? data.vehicle_type : current.vehicle_type,
     engine: data.engine !== undefined ? data.engine : current.engine,
     vin: data.vin !== undefined ? data.vin : current.vin,
     engine_no: data.engine_no !== undefined ? data.engine_no : current.engine_no,
@@ -172,9 +186,9 @@ export async function updateVehicle(db: Db, userId: string, id: string, data: Pa
     notes: data.notes !== undefined ? data.notes : current.notes,
   });
   const [row] = await db.query<Vehicle>(
-    `update vehicles set plate = $3, make = $4, model = $5, engine = $6, vin = $7, engine_no = $8, year = $9, notes = $10, updated_at = now()
+    `update vehicles set plate = $3, make = $4, model = $5, vehicle_type = $6, engine = $7, vin = $8, engine_no = $9, year = $10, notes = $11, updated_at = now()
      where user_id = $1 and id = $2 returning ${COLUMNS}`,
-    [userId, id, v.plate, v.make, v.model, v.engine, v.vin, v.engine_no, v.year, v.notes],
+    [userId, id, v.plate, v.make, v.model, v.vehicle_type, v.engine, v.vin, v.engine_no, v.year, v.notes],
   );
   return row ?? null;
 }

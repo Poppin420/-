@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import { api, ApiError, type Client } from "./api";
 import { VehiclesPanel } from "./VehiclesPanel";
 
-type Draft = { name: string; plate: string; nickname: string; vat_number: string; phone: string; email: string };
+type Draft = { name: string; plate: string; nickname: string; vat_number: string; doy: string; address: string; profession: string; phone: string; email: string };
 
-const EMPTY: Draft = { name: "", plate: "", nickname: "", vat_number: "", phone: "", email: "" };
+const EMPTY: Draft = { name: "", plate: "", nickname: "", vat_number: "", doy: "", address: "", profession: "", phone: "", email: "" };
 const toDraft = (c: Client): Draft => ({
   name: c.name,
   plate: c.plate ?? "",
   nickname: c.nickname ?? "",
   vat_number: c.vat_number ?? "",
+  doy: c.doy ?? "",
+  address: c.address ?? "",
+  profession: c.profession ?? "",
   phone: c.phone ?? "",
   email: c.email ?? "",
 });
@@ -41,7 +44,7 @@ export function ClientsView() {
     setBusy(true);
     setError(null);
     try {
-      const payload = { name: draft.name, plate: draft.plate, nickname: draft.nickname, vat_number: draft.vat_number, phone: draft.phone, email: draft.email };
+      const payload = { name: draft.name, plate: draft.plate, nickname: draft.nickname, vat_number: draft.vat_number, doy: draft.doy, address: draft.address, profession: draft.profession, phone: draft.phone, email: draft.email };
       if (editing === "new") await api.createClient(payload);
       else if (editing) await api.updateClient(editing, payload);
       setEditing(null);
@@ -66,6 +69,9 @@ export function ClientsView() {
       {field("Πινακίδα", "plate", { placeholder: "π.χ. ΑΒΓ-1234", autoCapitalize: "characters" })}
       {field("Χαϊδευτικό / ψευδώνυμο", "nickname", { placeholder: "Γιώργος σίδερα" })}
       {field("ΑΦΜ", "vat_number", { inputMode: "numeric", placeholder: "9 ψηφία, προαιρετικό" })}
+      {field("ΔΟΥ", "doy", { placeholder: "προαιρετικό" })}
+      {field("Διεύθυνση", "address", { placeholder: "προαιρετικό" })}
+      {field("Επάγγελμα", "profession", { placeholder: "προαιρετικό" })}
       {field("Τηλέφωνο", "phone", { inputMode: "tel" })}
       {field("Email", "email", { type: "email" })}
       <p className="note">Το ψευδώνυμο βοηθά τη φωνητική αναγνώριση («κόψε απόδειξη στον Γιώργο σίδερα»). Στην ΑΑΔΕ στέλνεται πάντα το επίσημο όνομα.</p>

@@ -9,11 +9,17 @@ export interface Client {
   /** Vehicle licence plate, for a car workshop to find a client by car. Never sent to AADE. */
   plate: string | null;
   vat_number: string | null;
+  /** Tax office (ΔΟΥ). */
+  doy: string | null;
+  /** Postal address (διεύθυνση). */
+  address: string | null;
+  /** Occupation (επάγγελμα). */
+  profession: string | null;
   phone: string | null;
   email: string | null;
 }
 
-const COLUMNS = "id, name, nickname, plate, vat_number, phone, email";
+const COLUMNS = "id, name, nickname, plate, vat_number, doy, address, profession, phone, email";
 
 const TITLES = new Set(["κ", "κοσ", "κα", "κυριοσ", "κυριο", "κυριου", "κυρια", "κυριασ", "δρ", "δοκτωρ", "τον", "την", "τη", "του", "τησ", "ο", "η"]);
 // Greek case endings, longest first. Stripping them lets "Μαρίας" match "Μαρία" and "Νίκο" match "Νίκος".
@@ -112,6 +118,9 @@ export interface ClientInput {
   nickname?: string | null;
   plate?: string | null;
   vat_number?: string | null;
+  doy?: string | null;
+  address?: string | null;
+  profession?: string | null;
   phone?: string | null;
   email?: string | null;
 }
@@ -133,15 +142,26 @@ function clean(data: ClientInput): Required<Omit<ClientInput, "name">> & { name:
   if (plate && plate.length > 20) throw new ClientError("Η πινακίδα είναι πολύ μεγάλη.");
   const vat_number = data.vat_number?.trim() || null;
   if (vat_number && !/^[0-9]{9}$/.test(vat_number)) throw new ClientError("Ο ΑΦΜ πρέπει να έχει 9 ψηφία.");
-  return { name, nickname, plate, vat_number, phone: data.phone?.trim() || null, email: data.email?.trim() || null };
+  const cap = (v: string | null | undefined, max: number) => v?.trim().slice(0, max) || null;
+  return {
+    name,
+    nickname,
+    plate,
+    vat_number,
+    doy: cap(data.doy, 80),
+    address: cap(data.address, 200),
+    profession: cap(data.profession, 120),
+    phone: data.phone?.trim() || null,
+    email: data.email?.trim() || null,
+  };
 }
 
 export async function createClient(db: Db, userId: string, data: ClientInput): Promise<Client> {
   const c = clean(data);
   const [row] = await db.query<Client>(
-    `insert into clients (user_id, name, nickname, plate, vat_number, phone, email) values ($1, $2, $3, $4, $5, $6, $7)
-     returning ${COLUMNS}`,
-    [userId, c.name, c.nickname, c.plate, c.vat_number, c.phone, c.email],
+    `insert into clients (user_id, name, nickname, plate, vat_number, doy, address, profession, phone, email)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${COLUMNS}`,
+    [userId, c.name, c.nickname, c.plate, c.vat_number, c.doy, c.address, c.profession, c.phone, c.email],
   );
   return row!;
 }
@@ -155,13 +175,16 @@ export async function updateClient(db: Db, userId: string, id: string, data: Par
     nickname: data.nickname !== undefined ? data.nickname : current.nickname,
     plate: data.plate !== undefined ? data.plate : current.plate,
     vat_number: data.vat_number !== undefined ? data.vat_number : current.vat_number,
+    doy: data.doy !== undefined ? data.doy : current.doy,
+    address: data.address !== undefined ? data.address : current.address,
+    profession: data.profession !== undefined ? data.profession : current.profession,
     phone: data.phone !== undefined ? data.phone : current.phone,
     email: data.email !== undefined ? data.email : current.email,
   });
   const [row] = await db.query<Client>(
-    `update clients set name = $3, nickname = $4, plate = $5, vat_number = $6, phone = $7, email = $8
+    `update clients set name = $3, nickname = $4, plate = $5, vat_number = $6, doy = $7, address = $8, profession = $9, phone = $10, email = $11
      where user_id = $1 and id = $2 returning ${COLUMNS}`,
-    [userId, id, c.name, c.nickname, c.plate, c.vat_number, c.phone, c.email],
+    [userId, id, c.name, c.nickname, c.plate, c.vat_number, c.doy, c.address, c.profession, c.phone, c.email],
   );
   return row ?? null;
 }
