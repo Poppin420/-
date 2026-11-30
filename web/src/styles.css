@@ -228,3 +228,8 @@ label.check input { width: auto; min-height: 0; }
 .svc-btn.active { background: var(--accent, #4caf50); color: #fff; border-color: var(--accent, #4caf50); font-weight: 600; }
 .svc-km { display: grid; gap: 4px; margin-top: 12px; color: var(--muted); font-size: 0.9rem; }
 .svc-amount { font-size: 1.3rem; padding: 12px; }
+
+.vehicle-details { display: grid; gap: 4px; margin: 0 0 6px; width: 100%; }
+.vehicle-details > div { display: flex; gap: 8px; align-items: baseline; }
+.vehicle-details dt { color: var(--muted); min-width: 96px; flex: none; }
+.vehicle-details dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
