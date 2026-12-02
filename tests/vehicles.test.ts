@@ -32,6 +32,43 @@ describe("vehicles API", () => {
     expect(list).toHaveLength(2);
   });
 
+  it("keeps type, engine number, year and customer details through create, update and search", async () => {
+    const { app } = makeContext(db);
+    const cookie = await signedIn(app);
+    const clientId = (
+      await call(app, "POST", "/api/clients", {
+        cookie,
+        body: { name: "Θεόδωρος", phone: "2101234567", vat_number: "123456789", doy: "Νίκαιας", address: "Καποδιστρίου 11", profession: "Ιδιώτης" },
+      })
+    ).json.client;
+    expect(clientId.doy).toBe("Νίκαιας");
+    expect(clientId.address).toBe("Καποδιστρίου 11");
+    expect(clientId.profession).toBe("Ιδιώτης");
+
+    const created = (
+      await call(app, "POST", `/api/clients/${clientId.id}/vehicles`, {
+        cookie,
+        body: { plate: "ΖΥΡ-3123", make: "Hyundai", model: "Getz", vehicle_type: "ΙΧΕ", engine: "1350", vin: "KMHBT51HP4U151331", engine_no: "G4EA", year: "2004" },
+      })
+    ).json.vehicle;
+    expect(created.vehicle_type).toBe("ΙΧΕ");
+    expect(created.engine_no).toBe("G4EA");
+    expect(created.year).toBe(2004);
+
+    // Update changes them and they persist.
+    const updated = (await call(app, "PUT", `/api/vehicles/${created.id}`, { cookie, body: { plate: created.plate, vehicle_type: "ΙΧΦ", engine_no: "G4EB", year: "2005" } })).json.vehicle;
+    expect(updated.vehicle_type).toBe("ΙΧΦ");
+    expect(updated.engine_no).toBe("G4EB");
+    expect(updated.year).toBe(2005);
+
+    // The work-screen search returns them too.
+    const [target] = (await call(app, "GET", `/api/service-targets?q=${encodeURIComponent("ΖΥΡ3123")}`, { cookie })).json.targets;
+    expect(target.vehicle_type).toBe("ΙΧΦ");
+    expect(target.engine_no).toBe("G4EB");
+    expect(target.client_profession).toBe("Ιδιώτης");
+    expect(target.client_doy).toBe("Νίκαιας");
+  });
+
   it("rejects a vehicle with no plate", async () => {
     const { app } = makeContext(db);
     const cookie = await signedIn(app);
