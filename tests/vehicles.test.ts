@@ -85,6 +85,16 @@ describe("vehicles API", () => {
     expect(res.status).toBe(400);
   });
 
+  it("accepts a 1-2 digit year and expands it (04 -> 2004, 99 -> 1999)", async () => {
+    const { app } = makeContext(db);
+    const cookie = await signedIn(app);
+    const clientId = await newClient(app, cookie);
+    const a = await call(app, "POST", `/api/clients/${clientId}/vehicles`, { cookie, body: { plate: "ΥΑ-04", year: "04" } });
+    expect(a.json.vehicle.year).toBe(2004);
+    const b = await call(app, "POST", `/api/clients/${clientId}/vehicles`, { cookie, body: { plate: "ΥΑ-99", year: "99" } });
+    expect(b.json.vehicle.year).toBe(1999);
+  });
+
   it("updates a vehicle and can clear an optional field", async () => {
     const { app } = makeContext(db);
     const cookie = await signedIn(app);
