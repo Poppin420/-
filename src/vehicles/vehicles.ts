@@ -60,8 +60,11 @@ function clean(data: VehicleInput): Omit<VehicleInput, "year"> & { plate: string
   if (plate.length > 20) throw new VehicleError("Η πινακίδα είναι πολύ μεγάλη.");
   let year: number | null = null;
   if (data.year != null && String(data.year).trim() !== "") {
-    year = Math.trunc(Number(data.year));
-    if (!Number.isFinite(year) || year < 1900 || year > 2100) throw new VehicleError("Το έτος δεν είναι έγκυρο.");
+    year = Math.trunc(Number(String(data.year).trim()));
+    if (!Number.isFinite(year)) throw new VehicleError("Το έτος δεν είναι έγκυρο.");
+    // Allow a 1-2 digit year like "04" or "99": 0-30 → 2000-2030, 31-99 → 1931-1999.
+    if (year >= 0 && year <= 99) year = year <= 30 ? 2000 + year : 1900 + year;
+    if (year < 1900 || year > 2100) throw new VehicleError("Το έτος δεν είναι έγκυρο.");
   }
   return {
     client_id: data.client_id,
