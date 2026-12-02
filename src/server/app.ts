@@ -264,6 +264,9 @@ route("POST", "/api/clients", true, async (req, ctx, user) => {
       nickname: optField(body.nickname),
       plate: optField(body.plate),
       vat_number: optField(body.vat_number),
+      doy: optField(body.doy),
+      address: optField(body.address),
+      profession: optField(body.profession),
       phone: optField(body.phone),
       email: optField(body.email),
     });
@@ -283,6 +286,9 @@ route("PUT", "/api/clients/:id", true, async (req, ctx, user, { id }) => {
       nickname: optField(body.nickname),
       plate: optField(body.plate),
       vat_number: optField(body.vat_number),
+      doy: optField(body.doy),
+      address: optField(body.address),
+      profession: optField(body.profession),
       phone: optField(body.phone),
       email: optField(body.email),
     });
@@ -310,8 +316,10 @@ route("POST", "/api/clients/:id/vehicles", true, async (req, ctx, user, { id }) 
       plate: str(body.plate),
       make: optField(body.make),
       model: optField(body.model),
+      vehicle_type: optField(body.vehicle_type),
       engine: optField(body.engine),
       vin: optField(body.vin),
+      engine_no: optField(body.engine_no),
       year: numField(body.year),
       notes: optField(body.notes),
     });
@@ -342,8 +350,10 @@ route("PUT", "/api/vehicles/:id", true, async (req, ctx, user, { id }) => {
       plate: optField(body.plate) ?? undefined,
       make: optField(body.make),
       model: optField(body.model),
+      vehicle_type: optField(body.vehicle_type),
       engine: optField(body.engine),
       vin: optField(body.vin),
+      engine_no: optField(body.engine_no),
       year: numField(body.year),
       notes: optField(body.notes),
     });
