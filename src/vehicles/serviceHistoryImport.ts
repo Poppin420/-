@@ -13,6 +13,8 @@ export interface ServiceHistoryRow {
   /** Checklist labels, as an array or a ";"-separated string. */
   items?: unknown;
   notes?: string | null;
+  /** What the customer was charged (decimal), so charges travel with the history. */
+  amount?: string | number | null;
 }
 
 export interface ServiceHistorySummary {
@@ -40,6 +42,13 @@ function odometer(v: unknown): number | null {
 function itemList(v: unknown): string[] {
   const arr = Array.isArray(v) ? v.map((x) => String(x)) : String(v ?? "").split(";");
   return [...new Set(arr.map((s) => s.trim()).filter((s) => s.length > 0 && s.length <= 80))].slice(0, 100);
+}
+
+/** A charge as a plain decimal string ("65.00"), or null. Accepts "65", "65,00", "65 €". */
+function amountStr(v: unknown): string | null {
+  if (v == null || String(v).trim() === "") return null;
+  const s = String(v).replace(/[€\s]/g, "").replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(s) && Number(s) >= 0 && Number(s) <= 100000000 ? s : null;
 }
 
 /**
@@ -92,9 +101,9 @@ export async function importServiceHistory(db: Db, userId: string, rows: Service
         continue;
       }
       await tx.query(
-        `insert into service_records (user_id, vehicle_id, serviced_on, odometer, work_type, items, notes)
-         values ($1, $2, $3, $4, $5, $6, $7)`,
-        [userId, vehicleId, servicedOn, odo, work, itemsJson, notes],
+        `insert into service_records (user_id, vehicle_id, serviced_on, odometer, work_type, items, notes, amount)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [userId, vehicleId, servicedOn, odo, work, itemsJson, notes, amountStr(row.amount)],
       );
       seen.add(key);
       summary.created++;

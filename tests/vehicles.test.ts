@@ -69,6 +69,27 @@ describe("vehicles API", () => {
     expect(target.client_doy).toBe("Νίκαιας");
   });
 
+  it("exports clients and history to CSV for moving to another computer", async () => {
+    const { app } = makeContext(db);
+    const cookie = await signedIn(app);
+    const client = (await call(app, "POST", "/api/clients", { cookie, body: { name: "Εξαγωγάκης", phone: "2100000000", profession: "Ιδιώτης" } })).json.client;
+    const veh = (await call(app, "POST", `/api/clients/${client.id}/vehicles`, { cookie, body: { plate: "ΕΞ-1000", make: "Fiat", vehicle_type: "ΙΧΕ", engine_no: "X1" } })).json.vehicle;
+    await call(app, "POST", `/api/vehicles/${veh.id}/services`, { cookie, body: { serviced_on: "2022-02-02", work_type: "Σέρβις", amount: "80" } });
+
+    const clientsCsv = await call(app, "GET", "/api/export/clients.csv", { cookie });
+    expect(clientsCsv.status).toBe(200);
+    expect(clientsCsv.text).toContain("Όνομα πελάτη");
+    expect(clientsCsv.text).toContain("Εξαγωγάκης");
+    expect(clientsCsv.text).toContain("ΕΞ-1000");
+    expect(clientsCsv.text).toContain("X1"); // engine number
+
+    const histCsv = await call(app, "GET", "/api/export/history.csv", { cookie });
+    expect(histCsv.status).toBe(200);
+    expect(histCsv.text).toContain("ΧΡΕΩΣΗ");
+    expect(histCsv.text).toContain("ΕΞ-1000");
+    expect(histCsv.text).toContain("80"); // the charge travels too
+  });
+
   it("rejects a vehicle with no plate", async () => {
     const { app } = makeContext(db);
     const cookie = await signedIn(app);

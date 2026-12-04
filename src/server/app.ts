@@ -507,10 +507,47 @@ route("POST", "/api/import/service", true, async (req, ctx, user) => {
       work_type: field("work_type"),
       items: Array.isArray(o.items) ? o.items : field("items"),
       notes: field("notes"),
+      amount: field("amount"),
     };
   });
   const summary = await importServiceHistory(ctx.db, user!.id, rows);
   return json(200, { summary });
+});
+
+// --- Export to CSV (to carry the shop's data to another computer) --------------
+const csvCell = (v: unknown): string => {
+  const s = v == null ? "" : String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+const csvResponse = (filename: string, header: string[], rows: Array<Array<unknown>>): Response => {
+  const body = "﻿" + [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  return new Response(body, { status: 200, headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${filename}"` } });
+};
+const isoDay = (v: unknown): string => (v == null ? "" : v instanceof Date ? v.toISOString().slice(0, 10) : String(v).slice(0, 10));
+
+route("GET", "/api/export/clients.csv", true, async (_req, ctx, user) => {
+  const rows = await ctx.db.query<{ name: string; vat_number: string | null; doy: string | null; address: string | null; profession: string | null; phone: string | null; plate: string | null; make: string | null; model: string | null; vehicle_type: string | null; engine: string | null; vin: string | null; engine_no: string | null }>(
+    `select c.name, c.vat_number, c.doy, c.address, c.profession, c.phone,
+            v.plate, v.make, v.model, v.vehicle_type, v.engine, v.vin, v.engine_no
+     from clients c left join vehicles v on v.client_id = c.id and v.user_id = c.user_id
+     where c.user_id = $1 order by c.name, v.plate`,
+    [user!.id],
+  );
+  const header = ["Όνομα πελάτη", "ΑΦΜ", "ΔΟΥ", "Διεύθυνση", "Επάγγελμα", "Τηλέφωνο", "Πινακίδα", "Μάρκα", "Μοντέλο", "Τύπος", "Κυβικά", "Αρ. πλαισίου", "Αριθμός κινητήρα"];
+  const data = rows.map((r) => [r.name, r.vat_number, r.doy, r.address, r.profession, r.phone, r.plate, r.make, r.model, r.vehicle_type, r.engine, r.vin, r.engine_no]);
+  return csvResponse("pelates.csv", header, data);
+});
+
+route("GET", "/api/export/history.csv", true, async (_req, ctx, user) => {
+  const rows = await ctx.db.query<{ plate: string; serviced_on: unknown; odometer: number | null; work_type: string | null; items: unknown; notes: string | null; amount: string | null }>(
+    `select v.plate, s.serviced_on, s.odometer, s.work_type, s.items, s.notes, s.amount
+     from service_records s join vehicles v on v.id = s.vehicle_id and v.user_id = s.user_id
+     where s.user_id = $1 order by v.plate, s.serviced_on`,
+    [user!.id],
+  );
+  const header = ["ΠΙΝΑΚΙΔΑ", "ΗΜΕΡΟΜΗΝΙΑ", "ΧΙΛΙΟΜΕΤΡΑ", "ΕΙΔΟΣ ΕΡΓΑΣΙΑΣ", "ΕΡΓΑΣΙΕΣ", "ΣΗΜΕΙΩΣΕΙΣ", "ΧΡΕΩΣΗ"];
+  const data = rows.map((r) => [r.plate, isoDay(r.serviced_on), r.odometer ?? "", r.work_type, Array.isArray(r.items) ? r.items.join(";") : "", r.notes, r.amount]);
+  return csvResponse("istoriko.csv", header, data);
 });
 
 // --- Google Calendar ----------------------------------------------------------

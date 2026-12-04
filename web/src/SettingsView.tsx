@@ -75,7 +75,14 @@ export function SettingsView({ me, notice, onChanged, onLoggedOut }: {
           <a className="button" href="#/import-history">
             Εισαγωγή ιστορικού
           </a>
+          <a className="button" href="/api/export/clients.csv" download>
+            Εξαγωγή πελατών (CSV)
+          </a>
+          <a className="button" href="/api/export/history.csv" download>
+            Εξαγωγή ιστορικού (CSV)
+          </a>
         </div>
+        <p className="note">Για μεταφορά σε άλλον υπολογιστή: κάνε «Εξαγωγή» εδώ, πήγαινε τα 2 αρχεία στον άλλο υπολογιστή και κάνε «Εισαγωγή» εκεί.</p>
       </div>
 
       <div className="panel">
