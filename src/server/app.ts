@@ -421,6 +421,7 @@ route("POST", "/api/vehicles/:id/services", true, async (req, ctx, user, { id })
   try {
     const record = await createServiceRecord(ctx.db, user!.id, id!, {
       serviced_on: optField(body.serviced_on),
+      exit_on: optField(body.exit_on),
       odometer: numField(body.odometer),
       work_type: optField(body.work_type),
       items: body.items,
@@ -439,6 +440,7 @@ route("PUT", "/api/services/:id", true, async (req, ctx, user, { id }) => {
   try {
     const record = await updateServiceRecord(ctx.db, user!.id, id!, {
       serviced_on: optField(body.serviced_on),
+      exit_on: optField(body.exit_on),
       odometer: numField(body.odometer),
       work_type: optField(body.work_type),
       items: body.items !== undefined ? body.items : undefined,
@@ -503,6 +505,7 @@ route("POST", "/api/import/service", true, async (req, ctx, user) => {
     return {
       plate: field("plate") ?? "",
       serviced_on: field("serviced_on"),
+      exit_on: field("exit_on"),
       odometer: field("odometer"),
       work_type: field("work_type"),
       items: Array.isArray(o.items) ? o.items : field("items"),
@@ -539,14 +542,14 @@ route("GET", "/api/export/clients.csv", true, async (_req, ctx, user) => {
 });
 
 route("GET", "/api/export/history.csv", true, async (_req, ctx, user) => {
-  const rows = await ctx.db.query<{ plate: string; serviced_on: unknown; odometer: number | null; work_type: string | null; items: unknown; notes: string | null; amount: string | null }>(
-    `select v.plate, s.serviced_on, s.odometer, s.work_type, s.items, s.notes, s.amount
+  const rows = await ctx.db.query<{ plate: string; serviced_on: unknown; exit_on: unknown; odometer: number | null; work_type: string | null; items: unknown; notes: string | null; amount: string | null }>(
+    `select v.plate, s.serviced_on, s.exit_on, s.odometer, s.work_type, s.items, s.notes, s.amount
      from service_records s join vehicles v on v.id = s.vehicle_id and v.user_id = s.user_id
      where s.user_id = $1 order by v.plate, s.serviced_on`,
     [user!.id],
   );
-  const header = ["ΠΙΝΑΚΙΔΑ", "ΗΜΕΡΟΜΗΝΙΑ", "ΧΙΛΙΟΜΕΤΡΑ", "ΕΙΔΟΣ ΕΡΓΑΣΙΑΣ", "ΕΡΓΑΣΙΕΣ", "ΣΗΜΕΙΩΣΕΙΣ", "ΧΡΕΩΣΗ"];
-  const data = rows.map((r) => [r.plate, isoDay(r.serviced_on), r.odometer ?? "", r.work_type, Array.isArray(r.items) ? r.items.join(";") : "", r.notes, r.amount]);
+  const header = ["ΠΙΝΑΚΙΔΑ", "ΗΜΕΡΟΜΗΝΙΑ", "ΗΜΕΡΟΜΗΝΙΑ ΕΞΟΔΟΥ", "ΧΙΛΙΟΜΕΤΡΑ", "ΕΙΔΟΣ ΕΡΓΑΣΙΑΣ", "ΕΡΓΑΣΙΕΣ", "ΣΗΜΕΙΩΣΕΙΣ", "ΧΡΕΩΣΗ"];
+  const data = rows.map((r) => [r.plate, isoDay(r.serviced_on), isoDay(r.exit_on), r.odometer ?? "", r.work_type, Array.isArray(r.items) ? r.items.join(";") : "", r.notes, r.amount]);
   return csvResponse("istoriko.csv", header, data);
 });
 

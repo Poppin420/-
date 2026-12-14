@@ -75,6 +75,19 @@ describe("service history", () => {
     expect(records[0].odometer).toBe(135000);
   });
 
+  it("records and keeps the exit date (ημερομηνία εξόδου)", async () => {
+    const { app } = makeContext(db);
+    const cookie = await signedIn(app);
+    const vid = await vehicleOf(app, cookie);
+    const id = (await call(app, "POST", `/api/vehicles/${vid}/services`, { cookie, body: { serviced_on: "2025-01-10", exit_on: "2025-01-12", work_type: "Service" } })).json.record.id;
+    const got = (await call(app, "GET", `/api/vehicles/${vid}/services`, { cookie })).json.records[0];
+    expect(got.exit_on).toContain("2025-01-12");
+    // Update clears it.
+    await call(app, "PUT", `/api/services/${id}`, { cookie, body: { serviced_on: "2025-01-10", exit_on: null } });
+    const after = (await call(app, "GET", `/api/vehicles/${vid}/services`, { cookie })).json.records[0];
+    expect(after.exit_on).toBe(null);
+  });
+
   it("records the charge amount and returns it as a decimal string", async () => {
     const { app } = makeContext(db);
     const cookie = await signedIn(app);

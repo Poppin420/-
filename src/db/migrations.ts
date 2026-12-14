@@ -283,6 +283,13 @@ alter table clients add column profession text;
 alter table vehicles add column vehicle_type text;
 `,
   },
+  {
+    id: "013_service_exit_date",
+    sql: `
+-- When the car left the workshop (ημερομηνία εξόδου), next to the service date.
+alter table service_records add column exit_on date;
+`,
+  },
 ];
 
 export async function runMigrations(db: Db): Promise<string[]> {

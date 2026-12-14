@@ -6,6 +6,8 @@ export interface ServiceRecord {
   vehicle_id: string;
   /** null for imported historical records with no recorded date. */
   serviced_on: string | null;
+  /** When the car left (ημερομηνία εξόδου); null if not recorded. */
+  exit_on: string | null;
   odometer: number | null;
   work_type: string | null;
   /** Labels of the checklist items done at this visit (free strings, not ids). */
@@ -15,7 +17,7 @@ export interface ServiceRecord {
   amount: string | null;
 }
 
-const COLUMNS = "id, vehicle_id, serviced_on, odometer, work_type, items, notes, amount";
+const COLUMNS = "id, vehicle_id, serviced_on, exit_on, odometer, work_type, items, notes, amount";
 
 export class ServiceRecordError extends Error {
   constructor(message: string) {
@@ -26,6 +28,7 @@ export class ServiceRecordError extends Error {
 
 export interface ServiceRecordInput {
   serviced_on?: string | null;
+  exit_on?: string | null;
   odometer?: number | string | null;
   work_type?: string | null;
   items?: unknown;
@@ -33,14 +36,23 @@ export interface ServiceRecordInput {
   amount?: number | string | null;
 }
 
+/** A nullable date input reduced to YYYY-MM-DD (or null); throws if present but invalid. */
+function optDate(v: unknown): string | null {
+  const s = (v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "")).trim();
+  if (!s) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(s))) throw new ServiceRecordError("Η ημερομηνία δεν είναι έγκυρη.");
+  return s;
+}
+
 /** Validates and normalizes a service record's fields; throws on bad input. */
-function clean(data: ServiceRecordInput): { serviced_on: string; odometer: number | null; work_type: string | null; items: string[]; notes: string | null; amount: string | null } {
+function clean(data: ServiceRecordInput): { serviced_on: string; exit_on: string | null; odometer: number | null; work_type: string | null; items: string[]; notes: string | null; amount: string | null } {
   // The driver may hand dates back as Date objects; reduce to a plain YYYY-MM-DD.
   const raw = data.serviced_on as unknown;
   const serviced_on = (raw instanceof Date ? raw.toISOString().slice(0, 10) : String(raw ?? "")).trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(serviced_on) || Number.isNaN(Date.parse(serviced_on))) {
     throw new ServiceRecordError("Η ημερομηνία δεν είναι έγκυρη.");
   }
+  const exit_on = optDate(data.exit_on);
   let odometer: number | null = null;
   if (data.odometer != null && String(data.odometer).trim() !== "") {
     odometer = Math.trunc(Number(data.odometer));
@@ -58,15 +70,17 @@ function clean(data: ServiceRecordInput): { serviced_on: string; odometer: numbe
     amount = String(data.amount).replace(/[€\s]/g, "").replace(",", ".");
     if (!/^\d+(\.\d+)?$/.test(amount) || Number(amount) < 0 || Number(amount) > 100_000_000) throw new ServiceRecordError("Το ποσό χρέωσης δεν είναι έγκυρο.");
   }
-  return { serviced_on, odometer, work_type, items, notes, amount };
+  return { serviced_on, exit_on, odometer, work_type, items, notes, amount };
 }
 
 /** The driver may return a date column as a Date; present it as a plain YYYY-MM-DD string (or null). */
+function dayStr(d: unknown): string | null {
+  if (d == null) return null;
+  return d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10);
+}
 function normalizeRow(row: ServiceRecord): ServiceRecord {
   const amount = row.amount == null ? null : String(row.amount);
-  const d = row.serviced_on as unknown;
-  if (d == null) return { ...row, serviced_on: null, amount };
-  return { ...row, serviced_on: d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10), amount };
+  return { ...row, serviced_on: dayStr(row.serviced_on), exit_on: dayStr(row.exit_on), amount };
 }
 
 async function ownsVehicle(db: Db, userId: string, vehicleId: string): Promise<boolean> {
@@ -89,9 +103,9 @@ export async function createServiceRecord(db: Db, userId: string, vehicleId: str
   if (!(await ownsVehicle(db, userId, vehicleId))) throw new ServiceRecordError("Το όχημα δεν βρέθηκε.");
   const v = clean(data);
   const [row] = await db.query<ServiceRecord>(
-    `insert into service_records (user_id, vehicle_id, serviced_on, odometer, work_type, items, notes, amount)
-     values ($1, $2, $3, $4, $5, $6, $7, $8) returning ${COLUMNS}`,
-    [userId, vehicleId, v.serviced_on, v.odometer, v.work_type, JSON.stringify(v.items), v.notes, v.amount],
+    `insert into service_records (user_id, vehicle_id, serviced_on, exit_on, odometer, work_type, items, notes, amount)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning ${COLUMNS}`,
+    [userId, vehicleId, v.serviced_on, v.exit_on, v.odometer, v.work_type, JSON.stringify(v.items), v.notes, v.amount],
   );
   return normalizeRow(row!);
 }
@@ -102,6 +116,7 @@ export async function updateServiceRecord(db: Db, userId: string, id: string, da
   if (!current) return null;
   const v = clean({
     serviced_on: data.serviced_on ?? current.serviced_on,
+    exit_on: data.exit_on !== undefined ? data.exit_on : current.exit_on,
     odometer: data.odometer !== undefined ? data.odometer : current.odometer,
     work_type: data.work_type !== undefined ? data.work_type : current.work_type,
     items: data.items !== undefined ? data.items : current.items,
@@ -109,9 +124,9 @@ export async function updateServiceRecord(db: Db, userId: string, id: string, da
     amount: data.amount !== undefined ? data.amount : current.amount,
   });
   const [row] = await db.query<ServiceRecord>(
-    `update service_records set serviced_on = $3, odometer = $4, work_type = $5, items = $6, notes = $7, amount = $8
+    `update service_records set serviced_on = $3, exit_on = $4, odometer = $5, work_type = $6, items = $7, notes = $8, amount = $9
      where user_id = $1 and id = $2 returning ${COLUMNS}`,
-    [userId, id, v.serviced_on, v.odometer, v.work_type, JSON.stringify(v.items), v.notes, v.amount],
+    [userId, id, v.serviced_on, v.exit_on, v.odometer, v.work_type, JSON.stringify(v.items), v.notes, v.amount],
   );
   return row ? normalizeRow(row) : null;
 }
