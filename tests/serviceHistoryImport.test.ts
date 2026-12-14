@@ -54,6 +54,22 @@ describe("service history import", () => {
     expect(Number(records[0].amount)).toBe(65);
   });
 
+  it("backfills the exit date onto an existing record without duplicating", async () => {
+    const { app, cookie, vid } = await setup();
+    const rows = [{ plate: "ΑΒΓ-1234", serviced_on: "2021-05-10", work_type: "Σέρβις" }];
+    await call(app, "POST", "/api/import/service", { cookie, body: { rows } });
+    // Re-import the same record, now with an exit date.
+    const second = await call(app, "POST", "/api/import/service", {
+      cookie,
+      body: { rows: [{ plate: "ΑΒΓ-1234", serviced_on: "2021-05-10", work_type: "Σέρβις", exit_on: "2021-05-12" }] },
+    });
+    expect(second.json.summary.updated).toBe(1);
+    expect(second.json.summary.created).toBe(0);
+    const records = (await call(app, "GET", `/api/vehicles/${vid}/services`, { cookie })).json.records;
+    expect(records).toHaveLength(1); // not duplicated
+    expect(records[0].exit_on).toContain("2021-05-12"); // exit date filled in
+  });
+
   it("is idempotent: re-importing the same records adds nothing", async () => {
     const { app, cookie, vid } = await setup();
     const rows = [
