@@ -8,6 +8,7 @@ import { normalizePlate } from "./vehicles";
 export interface ServiceHistoryRow {
   plate: string;
   serviced_on?: string | null;
+  exit_on?: string | null;
   odometer?: string | number | null;
   work_type?: string | null;
   /** Checklist labels, as an array or a ";"-separated string. */
@@ -101,9 +102,9 @@ export async function importServiceHistory(db: Db, userId: string, rows: Service
         continue;
       }
       await tx.query(
-        `insert into service_records (user_id, vehicle_id, serviced_on, odometer, work_type, items, notes, amount)
-         values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [userId, vehicleId, servicedOn, odo, work, itemsJson, notes, amountStr(row.amount)],
+        `insert into service_records (user_id, vehicle_id, serviced_on, exit_on, odometer, work_type, items, notes, amount)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [userId, vehicleId, servicedOn, isoDate(row.exit_on), odo, work, itemsJson, notes, amountStr(row.amount)],
       );
       seen.add(key);
       summary.created++;

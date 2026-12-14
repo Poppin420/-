@@ -5,10 +5,12 @@ import { api, ApiError } from "./api";
 const FIELDS = [
   ["plate", "Πινακίδα", ["πινακιδα", "αριθμος", "plate"]],
   ["serviced_on", "Ημερομηνία", ["ημερομηνια", "date"]],
+  ["exit_on", "Ημερομηνία εξόδου", ["εξοδ", "exit"]],
   ["odometer", "Χιλιόμετρα", ["χιλιομετρ", "km", "odometer"]],
   ["work_type", "Είδος εργασίας", ["ειδος", "εργασ", "work"]],
   ["items", "Εργασίες (checklist)", ["εργασιες", "checklist", "items"]],
   ["notes", "Σημειώσεις", ["σημειωσ", "παρατηρησ", "βλαβ", "notes"]],
+  ["amount", "Χρέωση", ["χρεωσ", "ποσο", "amount"]],
 ] as const;
 type Field = (typeof FIELDS)[number][0];
 

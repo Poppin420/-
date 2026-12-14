@@ -11,10 +11,11 @@ const dmy = (iso: string | null) => {
 /** One-line summary for a collapsed row. */
 const summarize = (r: ServiceRecord) => r.work_type || (r.items.length > 0 ? r.items.slice(0, 3).join(", ") + (r.items.length > 3 ? "…" : "") : "—");
 
-type Draft = { serviced_on: string; odometer: string; work_type: string; notes: string; amount: string; items: string[] };
-const emptyDraft = (): Draft => ({ serviced_on: today(), odometer: "", work_type: "", notes: "", amount: "", items: [] });
+type Draft = { serviced_on: string; exit_on: string; odometer: string; work_type: string; notes: string; amount: string; items: string[] };
+const emptyDraft = (): Draft => ({ serviced_on: today(), exit_on: "", odometer: "", work_type: "", notes: "", amount: "", items: [] });
 const toDraft = (r: ServiceRecord): Draft => ({
   serviced_on: r.serviced_on?.slice(0, 10) ?? today(),
+  exit_on: r.exit_on?.slice(0, 10) ?? "",
   odometer: r.odometer != null ? String(r.odometer) : "",
   work_type: r.work_type ?? "",
   notes: r.notes ?? "",
@@ -53,7 +54,7 @@ export function ServiceHistoryPanel({ vehicleId }: { vehicleId: string }) {
     setBusy(true);
     setError(null);
     try {
-      const payload = { serviced_on: draft.serviced_on, odometer: draft.odometer, work_type: draft.work_type, notes: draft.notes, amount: draft.amount, items: draft.items };
+      const payload = { serviced_on: draft.serviced_on, exit_on: draft.exit_on || null, odometer: draft.odometer, work_type: draft.work_type, notes: draft.notes, amount: draft.amount, items: draft.items };
       if (editing === "new") await api.createService(vehicleId, payload);
       else if (editing) await api.updateService(editing, payload);
       setEditing(null);
@@ -88,8 +89,12 @@ export function ServiceHistoryPanel({ vehicleId }: { vehicleId: string }) {
   const form = (
     <div className="list-item form-grid">
       <label>
-        Ημερομηνία
+        Ημερομηνία (εισαγωγή)
         <input type="date" value={draft.serviced_on} onChange={(e) => setDraft({ ...draft, serviced_on: e.target.value })} />
+      </label>
+      <label>
+        Ημερομηνία εξόδου
+        <input type="date" value={draft.exit_on} onChange={(e) => setDraft({ ...draft, exit_on: e.target.value })} />
       </label>
       <label>
         Χιλιόμετρα
@@ -177,6 +182,11 @@ export function ServiceHistoryPanel({ vehicleId }: { vehicleId: string }) {
                 </button>
                 {open === r.id && (
                   <div className="hist-body">
+                    {r.exit_on && (
+                      <div>
+                        <strong>Ημ. εξόδου:</strong> {dmy(r.exit_on)}
+                      </div>
+                    )}
                     {r.odometer != null && (
                       <div>
                         <strong>Χιλιόμετρα:</strong> {r.odometer.toLocaleString("el-GR")}
